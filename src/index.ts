@@ -45,11 +45,21 @@ export const FRIENDLY: Record<string, string> = {
   INTERNAL_ERROR: "The try-on service had an error. Try again.",
 };
 
+// Clothsy's edge sometimes answers 502/503/504 when several try-ons start at once. Retrying is safe:
+// GETs change nothing, and every try-on start carries an Idempotency-Key, so a retry never charges twice.
+const TRANSIENT = new Set([502, 503, 504]);
+
 async function clothsy(env: Env, path: string, init: RequestInit = {}): Promise<{ status: number; body: any }> {
-  const r = await fetch(API + path, {
-    ...init,
-    headers: { authorization: `Bearer ${env.CLOTHSY_API_KEY}`, ...(init.headers as Record<string, string>) },
-  });
+  const headers = { authorization: `Bearer ${env.CLOTHSY_API_KEY}`, ...(init.headers as Record<string, string>) };
+  const retryable = !init.method || init.method === "GET" || "idempotency-key" in headers;
+  let r: Response;
+  for (let attempt = 0; ; attempt++) {
+    r = await fetch(API + path, { ...init, headers });
+    if (!TRANSIENT.has(r.status) || !retryable || attempt >= 3) break;
+    await r.body?.cancel();
+    await new Promise((ok) => setTimeout(ok, 800 * 2 ** attempt + Math.random() * 400));
+  }
+  if (TRANSIENT.has(r.status)) { await r.body?.cancel(); throw new HttpError(503, FRIENDLY.UNAVAILABLE, "UNAVAILABLE"); }
   const text = await r.text();
   let body: any;
   try { body = JSON.parse(text); } catch { body = { error: text.slice(0, 200) }; }

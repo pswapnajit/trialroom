@@ -292,7 +292,9 @@ async function refreshStatus() {
 }
 
 await refreshStatus();
-// Start with Asha and two saved looks picked, so the first click shows something.
-const first = document.querySelector('.pick[data-person="person-asha"]');
-first.click();
+// Start with Asha and her saved looks picked, so the first click shows results straight away.
+for (const g of state.status?.samples?.garments ?? []) {
+  if (state.picked.size < MAX && state.status.looks?.[`person-asha:${g.id}`]) state.picked.add(g.id);
+}
+document.querySelector('.pick[data-person="person-asha"]').click();
 poseModel().catch(() => {});
