@@ -200,7 +200,8 @@ $("tryOn").onclick = async () => {
   let person;
   try { person = await ensurePersonId(); }
   catch (e) { cards.forEach((c) => c.fail(e.message)); $("tryOn").disabled = false; return; }
-  const done = await Promise.all(picks.map((g, i) => runLook(g, person, cards[i])));
+  // Start the looks a moment apart: Clothsy allows 12 starts a minute per account, and staggered starts are turned away less.
+  const done = await Promise.all(picks.map((g, i) => new Promise((ok) => setTimeout(ok, i * 1500)).then(() => runLook(g, person, cards[i]))));
   const ok = done.filter(Boolean);
   $("lookTotal").textContent = ok.length ? `${ok.length} look${ok.length > 1 ? "s" : ""} in ${secs(performance.now() - t0)} end to end` : "";
   $("tryOn").disabled = false;
@@ -222,10 +223,19 @@ function card(g) {
   };
 }
 
+// One Idempotency-Key per photo and garment: pressing Try on again after an error picks up the same try-on
+// instead of starting (and paying for) a second one.
+const keys = new Map();
+function keyFor(person, g) {
+  const k = `${JSON.stringify(person)}|${g.id}`;
+  if (!keys.has(k)) keys.set(k, uuid());
+  return keys.get(k);
+}
+
 async function runLook(g, person, c) {
   try {
     const garment = await garmentRef(g);
-    let r = await api("/v1/tryons", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ person, garment, title: g.title, key: uuid() }) });
+    let r = await api("/v1/tryons", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ person, garment, title: g.title, key: keyFor(person, g) }) });
     while (r.status === "pending") {
       await new Promise((ok) => setTimeout(ok, 3000));
       r = await api(`/v1/tryons/${r.id}`);

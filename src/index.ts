@@ -45,27 +45,32 @@ export const FRIENDLY: Record<string, string> = {
   INTERNAL_ERROR: "The try-on service had an error. Try again.",
 };
 
-// Clothsy's edge sometimes answers 502/503/504 when several try-ons start at once. Retrying is safe:
-// GETs change nothing, and every try-on start carries an Idempotency-Key, so a retry never charges twice.
-const TRANSIENT = new Set([502, 503, 504]);
+// Clothsy's errors page: retry 429, 500, 502 (START_FAILED) and 503 with the same Idempotency-Key, honouring
+// Retry-After. When several looks start together, some starts are turned away until earlier ones finish, so
+// we keep retrying for up to RETRY_BUDGET_MS. Safe: GETs change nothing, and a reused key is never charged twice.
+const TRANSIENT = new Set([429, 500, 502, 503, 504]);
+const RETRY_BUDGET_MS = 45_000;
 
 async function clothsy(env: Env, path: string, init: RequestInit = {}): Promise<{ status: number; body: any }> {
   const headers = { authorization: `Bearer ${env.CLOTHSY_API_KEY}`, ...(init.headers as Record<string, string>) };
   const retryable = !init.method || init.method === "GET" || "idempotency-key" in headers;
+  const t0 = Date.now();
   let r: Response;
   for (let attempt = 0; ; attempt++) {
     r = await fetch(API + path, { ...init, headers });
-    if (!TRANSIENT.has(r.status) || !retryable || attempt >= 3) break;
+    if (!TRANSIENT.has(r.status) || !retryable) break;
+    const after = Number(r.headers.get("retry-after"));
+    const wait = Math.min(15_000, after > 0 ? after * 1000 : 1500 * 2 ** Math.min(attempt, 3)) + Math.random() * 500;
+    if (Date.now() - t0 + wait > RETRY_BUDGET_MS) break;
     await r.body?.cancel();
-    await new Promise((ok) => setTimeout(ok, 800 * 2 ** attempt + Math.random() * 400));
+    await new Promise((ok) => setTimeout(ok, wait));
   }
-  if (TRANSIENT.has(r.status)) { await r.body?.cancel(); throw new HttpError(503, FRIENDLY.UNAVAILABLE, "UNAVAILABLE"); }
   const text = await r.text();
   let body: any;
   try { body = JSON.parse(text); } catch { body = { error: text.slice(0, 200) }; }
   if (r.status >= 400) {
     const code = body?.code ?? `HTTP_${r.status}`;
-    throw new HttpError(r.status, FRIENDLY[code] ?? body?.error ?? "Try-on failed", code);
+    throw new HttpError(r.status, FRIENDLY[code] ?? (r.status >= 500 ? FRIENDLY.UNAVAILABLE : body?.error ?? "Try-on failed"), code);
   }
   return { status: r.status, body };
 }
@@ -130,7 +135,7 @@ async function startTryon(env: Env, req: Request, origin: string) {
     method: "POST",
     headers: { "content-type": "application/json", "idempotency-key": b.key },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(75_000),
+    signal: AbortSignal.timeout(110_000), // the ~45 s sync wait plus the retry budget
   });
   const ms = Date.now() - t0;
   if (status === 202) {
