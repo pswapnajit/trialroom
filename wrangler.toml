@@ -14,5 +14,5 @@ id = "076f5cafb04f48309db7fd8c11137b19"
 # The demo runs on Clothsy's free credits: live try-ons are capped per day and per visitor.
 # Saved looks for the sample people never count against the caps.
 [vars]
-DAILY_CAP = "8"
+DAILY_CAP = "4"
 PER_IP_CAP = "4"

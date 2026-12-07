@@ -119,7 +119,7 @@ async function startTryon(env: Env, req: Request, origin: string) {
   }
 
   const ip = req.headers.get("cf-connecting-ip") ?? "unknown";
-  const cap = Number(env.DAILY_CAP ?? 8), perIp = Number(env.PER_IP_CAP ?? 4);
+  const cap = Number(env.DAILY_CAP ?? 4), perIp = Number(env.PER_IP_CAP ?? 4);
   const dayKey = `n:${today()}`, ipKey = `n:${today()}:${ip}`;
   if ((await count(env, dayKey)) >= cap) throw new HttpError(429, `Today's ${cap} live try-ons are used up (the demo runs on free credits). Saved results still work.`, "DAILY_CAP");
   if ((await count(env, ipKey)) >= perIp) throw new HttpError(429, `You've used your ${perIp} live try-ons for today. Saved results still work.`, "IP_CAP");
@@ -194,7 +194,7 @@ async function status(env: Env) {
   return json({
     credits,
     today: await count(env, `n:${today()}`),
-    cap: Number(env.DAILY_CAP ?? 8),
+    cap: Number(env.DAILY_CAP ?? 4),
     perIp: Number(env.PER_IP_CAP ?? 4),
     samples: SAMPLES,
     looks,

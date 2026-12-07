@@ -28,9 +28,24 @@ Virtual try-on fails in two boring ways: the shopper's photo was never going to 
 | `GET /tryons/{id}` | `pollTryon()` | Only when the sync wait returns 202. |
 | `GET /account` | `status()` | Credits left, cached for 60 s. |
 
+Following Clothsy's errors page, the Worker retries 429, 500, 502 (`START_FAILED`) and 503 with the **same** Idempotency-Key, honouring `Retry-After`, for up to 45 s. The page starts the looks 1.5 s apart (Clothsy allows 12 starts a minute per account) and keeps one key per photo and garment, so pressing Try on again after an error never pays twice.
+
 The key lives only in the Worker (`CLOTHSY_API_KEY` secret). Result images are copied to Workers KV so the page can measure them from its own origin: shopper results expire after 24 hours like Clothsy's own links; results for the two sample people are kept, so judges and visitors see them instantly without spending credits. Clothsy's error codes are mapped to plain sentences (`FRIENDLY` in `src/index.ts`).
 
-The demo runs on free credits, so live try-ons are capped (8 a day, 4 per visitor). Saved looks for the sample people are always free.
+The demo runs on free credits, so live try-ons are capped (4 a day). Saved looks for the sample people are always free.
+
+## Measured
+
+On the live site (Clothsy production, December 2026):
+
+| Run | Result |
+|---|---|
+| 4 looks on one uploaded photo, started together | all 4 in **42.9 s** end to end; each look 17.6 to 36.6 s |
+| 8 single looks for the sample people | 17.3 to 33.9 s each, median 20.0 s |
+| Colour, product vs result (CIEDE2000) | 3.1 to 5.5 on 7 of the 8 looks measured in the page ("true to the product"); 11.0 on the red embroidered kurti ("close") |
+| Face kept | 78% to 93%; the shirt and blazer looks on Dev were flagged "slightly changed" |
+
+Before the retry rules above, starting four or more at once lost some looks to `START_FAILED` and `RATE_LIMITED` (no credit was charged for them).
 
 ## Run it
 
