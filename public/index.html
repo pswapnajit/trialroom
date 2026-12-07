@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trial Room: try four outfits on one photo, with a fit report</title>
+  <meta name="description" content="Upload one photo, pick up to four garments, and see them all on you in about half a minute. A photo coach checks your picture first, and every result comes with a fit report: time, colour match and face kept.">
+  <meta property="og:title" content="Trial Room: four outfits, one photo, a fit report for each">
+  <meta property="og:description" content="Virtual try-on with a photo coach before you spend a credit, and a measured fit report after.">
+  <meta property="og:image" content="/og.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="/favicon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="/"><img src="/favicon.png" alt="" width="26" height="26"> Trial Room</a>
+    <nav><a href="#photo">Photo</a><a href="#rack">Rack</a><a href="#looks">Looks</a><a href="#how">How it works</a></nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <p class="kicker">Virtual try-on, measured</p>
+      <h1>Four outfits on one photo, in about half a minute.</h1>
+      <p class="lede">A photo coach checks your picture before a single try-on runs. Then every look comes back with a fit report: how long it took, whether the colour matches the product, and whether your face stayed yours.</p>
+      <p class="credits" id="credits"></p>
+    </section>
+
+    <section class="step" id="photo">
+      <div class="stephead"><span class="num">1</span><h2>Your photo</h2></div>
+      <div class="photoGrid">
+        <div class="stage">
+          <div class="frame" id="frame">
+            <canvas id="photoCanvas" aria-label="Your photo"></canvas>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <div class="empty" id="photoEmpty">Pick a sample person or upload a full-length photo of yourself.</div>
+          </div>
+          <label class="toggle"><input type="checkbox" id="showZones" checked> Show what the fit report measures</label>
+        </div>
+        <div class="coach">
+          <div class="choices">
+            <button class="pick" data-person="person-asha"><img src="/samples/person-asha.jpg" alt="">Asha</button>
+            <button class="pick" data-person="person-dev"><img src="/samples/person-dev.jpg" alt="">Dev</button>
+            <label class="pick upload"><input type="file" id="photoFile" accept="image/jpeg,image/png" hidden><span class="plus">+</span>Your photo</label>
+            <button class="pick bad" data-bad="1"><img src="/samples/bad-group.jpg" alt="">A bad photo</button>
+          </div>
+          <p class="fine">Asha and Dev are fictional people, generated for this demo.</p>
+          <div id="consentBox" class="consent" hidden>
+            <label><input type="checkbox" id="consent"> This is a photo of me, I'm 18 or over, and I agree to it being sent to Clothsy AI for the try-on. Results are deleted after 24 hours.</label>
+          </div>
+          <h3 class="coachTitle" id="coachTitle">Photo coach</h3>
+          <ul class="checks" id="checks"><li class="muted">Checks run in your browser. Nothing is uploaded until you press Try on.</li></ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="step" id="rack">
+      <div class="stephead"><span class="num">2</span><h2>Pick up to four</h2><span class="count" id="pickCount">0 of 4</span></div>
+      <div class="rack" id="rackGrid"></div>
+      <details class="own">
+        <summary>Add your own garment</summary>
+        <div class="ownRow">
+          <input id="ownUrl" placeholder="https:// link to a product photo (JPEG or PNG)">
+          <label class="btn ghost"><input type="file" id="ownFile" accept="image/jpeg,image/png" hidden>Upload</label>
+          <input id="ownTitle" placeholder="What is it? e.g. Linen summer dress">
+          <button class="btn" id="ownAdd">Add to rack</button>
+        </div>
+        <p class="fine">One garment per image, on a plain background, works best. The title tells the engine what kind of garment it is placing.</p>
+      </details>
+      <div class="go">
+        <button class="btn big" id="tryOn" disabled>Try on</button>
+        <p class="fine" id="goNote">Saved looks for Asha and Dev appear instantly. New looks run side by side and usually take 20 to 40 seconds.</p>
+      </div>
+    </section>
+
+    <section class="step" id="looks" hidden>
+      <div class="stephead"><span class="num">3</span><h2>Your looks</h2><span class="count" id="lookTotal"></span></div>
+      <div class="looks" id="lookGrid"></div>
+    </section>
+
+    <section class="how" id="how">
+      <h2>How it works</h2>
+      <ol>
+        <li><b>The photo coach runs first, in your browser.</b> A pose model (MediaPipe) finds the people in the photo, and simple pixel statistics check the light. Fails (no person, two people, head cut off, too small) stop the try-on before a credit is spent. Warnings (waist-up, turned sideways, hands across the body, dark) let it run and tell you what to fix.</li>
+        <li><b>Your photo is shrunk to 1,600 px and uploaded once.</b> Clothsy returns an image id, and every garment reuses it. One upload, not four.</li>
+        <li><b>All the looks run at once.</b> Each goes to Clothsy's try-on API through our server, which holds the key and waits for the finished image, so your browser never polls.</li>
+        <li><b>Each look gets a fit report, measured in your browser:</b> the time it took; the colour difference (CIEDE2000) between the product's main colour and the garment as it appears on you; how much the face area changed; and whether the torso changed at all. The boxes on your photo show exactly where each is measured.</li>
+      </ol>
+      <p class="fine">Try-on images are made by <a href="https://clothsyai.fabricvton.com" target="_blank" rel="noopener">Clothsy AI</a> and are labelled as AI-generated. Shopper photos and results are deleted after 24 hours. The demo runs on free credits, so live try-ons are capped each day; saved looks for the sample people are always available.</p>
+    </section>
+  </main>
+
+  <dialog id="compare">
+    <div class="cmpHead"><b id="cmpTitle"></b><button class="btn ghost" id="cmpClose">Close</button></div>
+    <div class="cmp" id="cmpBox">
+      <img id="cmpBefore" alt="Before">
+      <div class="cmpAfter" id="cmpAfterWrap"><img id="cmpAfter" alt="After"></div>
+      <input type="range" id="cmpRange" min="0" max="100" value="50" aria-label="Before and after">
+    </div>
+    <p class="fine">Drag to compare. Left: the photo you gave. Right: the try-on.</p>
+  </dialog>
+
+  <footer>
+    <span>Trial Room · built for HackTheFashion Global'26</span>
+    <a href="https://github.com/pswapnajit/trialroom" target="_blank" rel="noopener">Source on GitHub</a>
+    <span>Try-on by Clothsy AI · Pose by MediaPipe</span>
+  </footer>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
