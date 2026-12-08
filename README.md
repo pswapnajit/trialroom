@@ -2,7 +2,7 @@
 
 **Four outfits on one photo, in about half a minute, with a fit report for each.**
 
-Live: https://trialroom.alibi-line.workers.dev · Built for HackTheFashion Global'26 on the [Clothsy AI try-on API](https://clothsyai.fabricvton.com/docs/api).
+Live: https://trialroom.alibi-line.workers.dev · Demo video: https://youtu.be/OZLAIMJ8Low · Built for HackTheFashion Global'26 on the [Clothsy AI try-on API](https://clothsyai.fabricvton.com/docs/api).
 
 Virtual try-on fails in two boring ways: the shopper's photo was never going to work, or the result quietly isn't the product (wrong colour, a different face). Trial Room checks the first before any credit is spent, and measures the second after every look.
 
